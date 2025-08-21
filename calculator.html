@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>税筹计算器 - 全球开发者税筹助手</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans SC', 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            color: #2b2d42;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        
+        /* 强制清除缓存的样式 */
+        .flow-chart-container {
+            width: 100%;
+            overflow-x: auto;
+            padding: 20px 0;
+        }
+        
+        .flow-node {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+        
+        .flow-node.animate {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 col-md-12">
+                <!-- 返回首页链接 -->
+                <div class="text-center mb-4">
+                    <a href="index.html" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-arrow-left"></i> 返回首页
+                    </a>
+                </div>
+                
+                <!-- 主标题和介绍 -->
+                <div class="text-center mb-5">
+                    <h1 class="display-5 fw-bold text-primary mb-3">专业税筹计算器</h1>
+                    <p class="lead text-muted">智能计算全球开发者收入的最优税务筹划方案</p>
+                    <p class="text-muted">支持多种身份、资金路径和支付平台的组合分析</p>
+                </div>
+                
+                <!-- 提示信息容器 -->
+                <div id="alertContainer"></div>
+                
+                <!-- 表单卡片 -->
+                <div class="card shadow-lg border-0 mb-4">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="card-title mb-0">
+                                <i class="bi bi-calculator"></i> 税筹计算配置
+                            </h5>
+                            <small class="text-white-50">实时计算已开启，无需提交</small>
+                        </div>
+                        <button type="button" class="btn btn-outline-light btn-sm" id="resetFormBtn" title="重置所有数据">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="taxCalculatorForm">
+                            <!-- 身份选择和资金路径 -->
+                            <div class="row mb-4">
+                                <div class="col-12">
+                                    <h6 class="text-primary mb-3">
+                                        <i class="bi bi-1-circle"></i> 身份与路径配置
+                                    </h6>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="identity" class="form-label fw-semibold">当前身份（定义内地个税政策）</label>
+                                    <select class="form-select" id="identity" name="identity" required>
+                                        <option value="" disabled selected>请选择您当前的身份</option>
+                                        <option value="individual">中国内地个人</option>
+                                        <option value="selfEmployed">个体户工作室</option>
+                                        <option value="personalCompany">个人公司</option>
+                                    </select>
+                                    <div class="form-text">身份决定您在内地需要缴纳的个人所得税类型</div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="fundRoute" class="form-label fw-semibold">资金路径（定义通道费用与中间实体税）</label>
+                                    <select class="form-select" id="fundRoute" name="fundRoute" required>
+                                        <option value="" disabled selected>请选择资金路径</option>
+                                    </select>
+                                    <div class="form-text">路径决定资金流转的中间实体、汇率损失和通道手续费</div>
+                                </div>
+                            </div>
+                            
+                            <hr class="my-4">
+                            
+                            <!-- 支付平台 -->
+                            <div class="row mb-4">
+                                <div class="col-12">
+                                    <h6 class="text-primary mb-3">
+                                        <i class="bi bi-2-circle"></i> 支付平台（定义源头手续费）
+                                    </h6>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="platform" class="form-label fw-semibold">选择支付平台</label>
+                                    <select class="form-select" id="platform" name="platform" required>
+                                        <option value="" disabled selected>请先选择资金路径</option>
+                                    </select>
+                                    <div class="form-text">平台选项根据您选择的资金路径动态过滤</div>
+                                </div>
+                                
+                                <div class="col-md-3 mb-3">
+                                    <label for="platformPercent" class="form-label fw-semibold">费率(%)</label>
+                                    <input type="number" class="form-control" id="platformPercent" name="platformPercent" 
+                                           placeholder="2.9" step="0.1" min="0" max="50">
+                                </div>
+                                
+                                <div class="col-md-3 mb-3">
+                                    <label for="platformFixed" class="form-label fw-semibold">固定费($)</label>
+                                    <input type="number" class="form-control" id="platformFixed" name="platformFixed" 
+                                           placeholder="0.30" step="0.01" min="0">
+                                </div>
+                            </div>
+                            
+                            <hr class="my-4">
+                            
+                            <!-- 金额与成本 -->
+                            <div class="row mb-4">
+                                <div class="col-12">
+                                    <h6 class="text-primary mb-3">
+                                        <i class="bi bi-3-circle"></i> 金额与成本信息
+                                    </h6>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="income" class="form-label fw-semibold">年收入（美元）</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
+                                        <input type="number" class="form-control" id="income" name="income" 
+                                               placeholder="请输入年收入金额" required min="0" step="0.01">
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-6 mb-3">
+                                    <label for="deductibleCosts" class="form-label fw-semibold">
+                                        可抵扣成本（人民币）
+                                        <span class="badge bg-info ms-1" style="cursor: help;" 
+                                              title="可抵扣成本包括：办公设备、软件订阅、专业服务费用、培训费用、差旅费、办公场地租金、通讯费用等与业务直接相关的支出。">?</span>
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">¥</span>
+                                        <input type="number" class="form-control" id="deductibleCosts" name="deductibleCosts" 
+                                               placeholder="请输入可抵扣成本金额" required min="0" step="0.01">
+                                    </div>
+                                    <div class="form-text">包括设备、软件、服务费等业务相关支出</div>
+                                </div>
+                            </div>
+
+                            <!-- 税务配置区域 -->
+                            <div class="card mt-4">
+                                <div class="card-header">
+                                    <h6 class="mb-0">
+                                        <button class="btn btn-link text-decoration-none p-0" type="button" 
+                                                data-bs-toggle="collapse" data-bs-target="#taxConfigCollapse">
+                                            <i class="bi bi-gear me-2"></i>税务配置与参数设置
+                                        </button>
+                                    </h6>
+                                </div>
+                                <div class="collapse" id="taxConfigCollapse">
+                                    <div class="card-body">
+                                        
+                                        <!-- 个人计税口径 -->
+                                        <div class="row mb-3">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-bold">个人计税口径</label>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio" name="individualTaxMethod" 
+                                                           id="comprehensiveIncome" value="comprehensive" checked>
+                                                    <label class="form-check-label" for="comprehensiveIncome">
+                                                        综合所得（年度汇算，3%-45%累进）
+                                                    </label>
+                                                </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio" name="individualTaxMethod" 
+                                                           id="laborRemuneration" value="labor">
+                                                    <label class="form-check-label" for="laborRemuneration">
+                                                        劳务报酬（按次预扣，20%-40%分档）
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 个体户计税模式 -->
+                                        <div class="row mb-3">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-bold">个体户计税模式</label>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio" name="selfEmployedTaxMethod" 
+                                                           id="auditCollection" value="audit" checked>
+                                                    <label class="form-check-label" for="auditCollection">
+                                                        查账征收（5%-35%累进税率）
+                                                    </label>
+                                                </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio" name="selfEmployedTaxMethod" 
+                                                           id="assessedCollection" value="assessed">
+                                                    <label class="form-check-label" for="assessedCollection">
+                                                        核定征收（应税所得率×收入）
+                                                    </label>
+                                                </div>
+                                                
+                                                <!-- 核定征收参数 -->
+                                                <div id="assessedParams" class="mt-2" style="display: none;">
+                                                    <div class="row">
+                                                        <div class="col-md-4">
+                                                            <label for="assessedRate" class="form-label">应税所得率 (%)</label>
+                                                            <input type="number" class="form-control" id="assessedRate" 
+                                                                   value="10" min="1" max="50" step="0.1">
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <label for="assessedDeduction" class="form-label">允许扣除 (CNY)</label>
+                                                            <input type="number" class="form-control" id="assessedDeduction" 
+                                                                   value="0" min="0" step="0.01">
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <div class="form-check mt-4">
+                                                                <input class="form-check-input" type="checkbox" id="includeAdditionalTax">
+                                                                <label class="form-check-label" for="includeAdditionalTax">
+                                                                    含附加税
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 大陆公司企业所得税 -->
+                                        <div class="row mb-3">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-bold">大陆公司企业所得税</label>
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="enableCorporateTax">
+                                                    <label class="form-check-label" for="enableCorporateTax">
+                                                        启用企业所得税计算
+                                                    </label>
+                                                </div>
+                                                
+                                                <!-- 企业所得税参数 -->
+                                                <div id="corporateTaxParams" class="mt-2" style="display: none;">
+                                                    <div class="row">
+                                                        <div class="col-md-4">
+                                                            <label for="corporateTaxRate" class="form-label">企业所得税率 (%)</label>
+                                                            <input type="number" class="form-control" id="corporateTaxRate" 
+                                                                   value="25" min="0" max="50" step="0.1">
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                            <div class="form-check mt-4">
+                                                                <input class="form-check-input" type="checkbox" id="isSmallMicro">
+                                                                <label class="form-check-label" for="isSmallMicro">
+                                                                    小微企业优惠
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 汇率设置 -->
+                                        <div class="row mb-3">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-bold">
+                                                    汇率设置
+                                                    <button type="button" class="btn btn-outline-primary btn-sm ms-2" 
+                                                            id="refreshExchangeRates" title="获取实时汇率">
+                                                        <i class="bi bi-arrow-clockwise"></i> 刷新汇率
+                                                    </button>
+                                                </label>
+                                                <div class="form-text">支持从外部API获取实时汇率，缓存10分钟</div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="usdToCnyRate" class="form-label">USD → CNY</label>
+                                                <input type="number" class="form-control" id="usdToCnyRate" 
+                                                       value="7.2" min="1" max="20" step="0.0001">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="usdToHkdRate" class="form-label">USD → HKD</label>
+                                                <input type="number" class="form-control" id="usdToHkdRate" 
+                                                       value="7.8" min="1" max="20" step="0.0001">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="hkdToCnyRate" class="form-label">HKD → CNY</label>
+                                                <input type="number" class="form-control" id="hkdToCnyRate" 
+                                                       value="0.92" min="0.1" max="5" step="0.0001" readonly>
+                                                <small class="text-muted">自动计算：USD→CNY ÷ USD→HKD</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- 计税周期 -->
+                                        <div class="row mb-3">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-bold">计税周期</label>
+                                                <select class="form-select" id="taxPeriod">
+                                                    <option value="annual" selected>年度</option>
+                                                    <option value="monthly">月度（×12估算年度）</option>
+                                                    <option value="single">单次（不估算年度）</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- 汇率API模块 -->
+    <script src="assets/js/exchange-rate-api.js"></script>
+    
+    <!-- 税务计算引擎 -->
+    <script src="assets/js/tax-engine.js"></script>
+    
+    <!-- 应用脚本 v2.0 -->
+    <script src="assets/js/main-v2.js?v=20250821-1"></script>
+</body>
+</html>
